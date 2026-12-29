@@ -29237,6 +29237,33 @@ const docTemplate = `{
                 }
             }
         },
+        "/v1/messages/count_tokens": {
+            "post": {
+                "tags": [
+                    "inference"
+                ],
+                "summary": "Count the input tokens of a Messages request (cloud-proxy models in passthrough mode).",
+                "parameters": [
+                    {
+                        "description": "query params",
+                        "name": "request",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/schema.AnthropicRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Response",
+                        "schema": {
+                            "$ref": "#/definitions/schema.AnthropicCountTokensResponse"
+                        }
+                    }
+                }
+            }
+        },
         "/v1/models": {
             "get": {
                 "tags": [
@@ -43629,6 +43656,14 @@ const docTemplate = `{
                 },
                 "type": {
                     "type": "string"
+                }
+            }
+        },
+        "schema.AnthropicCountTokensResponse": {
+            "type": "object",
+            "properties": {
+                "input_tokens": {
+                    "type": "integer"
                 }
             }
         },
