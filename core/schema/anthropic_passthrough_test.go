@@ -54,7 +54,14 @@ var _ = Describe("AnthropicRequest.PassthroughJSON", func() {
 		req.Messages[0].Content = "[REDACTED]"
 		out, err := req.PassthroughJSON()
 		Expect(err).NotTo(HaveOccurred())
-		Expect(string(out)).NotTo(ContainSubstring("secret"))
+		Expect(out).To(MatchJSON(`{"model":"m","max_tokens":1,"messages":[{"role":"user","content":"[REDACTED]"}]}`))
+	})
+
+	It("adds no field the client did not send", func() {
+		req := decode(`{"model":"m","messages":[{"role":"user","content":"my secret"}]}`)
+		Expect(fields(req)).NotTo(HaveKey("max_tokens"))
+		req.Messages[0].Content = "[REDACTED]"
+		Expect(fields(req)).NotTo(HaveKey("max_tokens"))
 	})
 
 	It("does not let a second spelling of a field past the struct", func() {

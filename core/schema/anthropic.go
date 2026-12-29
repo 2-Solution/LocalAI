@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"reflect"
 	"strings"
+
+	"github.com/mudler/xlog"
 )
 
 // AnthropicSystemParam accepts system as string or array of content blocks (SDK sends array).
@@ -80,7 +82,7 @@ func (ar *AnthropicRequest) UnmarshalJSON(data []byte) error {
 // knows only in part (cache_control on system blocks and tools, server tool
 // types, output_config, ...), stay as they came. A field changed since
 // decoding is taken from the struct. Once the messages were changed (the PII
-// filter redacted them), only what the struct holds is returned: a field that
+// filter redacted them), nothing is taken from the client's JSON: a part that
 // is not known here may repeat the redacted text.
 func (ar *AnthropicRequest) PassthroughJSON() ([]byte, error) {
 	typed, err := json.Marshal(ar)
@@ -105,7 +107,17 @@ func (ar *AnthropicRequest) PassthroughJSON() ([]byte, error) {
 		}
 	}
 	if !bytes.Equal(now["messages"], before["messages"]) {
-		return typed, nil
+		for name := range now {
+			if _, sent := out[name]; !sent && bytes.Equal(now[name], before[name]) {
+				delete(now, name)
+			}
+		}
+		for name := range out {
+			if _, known := now[name]; !known {
+				xlog.Debug("anthropic passthrough: the messages were redacted, field not forwarded", "field", name)
+			}
+		}
+		return json.Marshal(now)
 	}
 	for _, name := range anthropicRequestFields {
 		// encoding/json matches names in any case. Such a spelling reaches the
