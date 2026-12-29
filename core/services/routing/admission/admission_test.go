@@ -83,6 +83,20 @@ var _ = Describe("Limiter", func() {
 	// at a different maxConcurrent does NOT resize — admins editing
 	// limits expect a process restart. Pin that behaviour so the
 	// surprise isn't accidentally introduced.
+	It("rejects an empty model name without touching the slots", func() {
+		// aipc#855: an unresolvable request (no model config) must not
+		// occupy a slot of the model the load is aimed at. Acquire with an
+		// empty name is refused and creates no slot map entry.
+		l := New()
+		_, ok := l.Acquire("", 2)
+		Expect(ok).To(BeFalse(), "empty model name must not acquire a slot")
+		Expect(l.Capacity("")).To(Equal(0), "no slot map entry for the empty name")
+		Expect(l.InFlight("m")).To(Equal(0), "other models keep their slots free")
+		r, ok := l.Acquire("m", 2)
+		Expect(ok).To(BeTrue(), "a real model still acquires")
+		defer r()
+	})
+
 	It("fixes the cap at first Acquire", func() {
 		l := New()
 		r1, _ := l.Acquire("m", 2)

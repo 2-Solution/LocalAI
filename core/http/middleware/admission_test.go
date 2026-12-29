@@ -101,6 +101,37 @@ var _ = Describe("Admission", func() {
 		Expect(store.events).To(BeEmpty())
 	})
 
+	It("does not occupy a slot when no model config resolved", func() {
+		// aipc#855: a request whose model never resolved to a config
+		// (nil MODEL_CONFIG — unknown model name or a load failure) is
+		// rejected by the handler with a 404/400. It must not take a slot:
+		// the request never runs inference and never releases, so with a
+		// small max_concurrent it would exhaust the model's slots and turn
+		// every later, valid request into a 429.
+		lim := admission.New()
+		cfg := &config.ModelConfig{Limits: config.LimitsConfig{MaxConcurrent: 1}}
+		cfg.Name = "gated"
+
+		// One unresolved request (no MODEL_CONFIG set at all) passes
+		// through and must leave the single slot free.
+		req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader("{}"))
+		rec := httptest.NewRecorder()
+		c := echo.New().NewContext(req, rec)
+		err := AdmissionControl(lim, &recordingStore{})(func(c echo.Context) error {
+			return c.String(http.StatusOK, "ok")
+		})(c)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(rec.Code).To(Equal(http.StatusOK))
+		Expect(lim.InFlight("gated")).To(Equal(0), "unresolved request holds no slot")
+
+		// The next real request still gets the slot.
+		rec2, err := runAdmission(lim, &recordingStore{}, cfg, func(c echo.Context) error {
+			return c.String(http.StatusOK, "ok")
+		})
+		Expect(err).NotTo(HaveOccurred())
+		Expect(rec2.Code).To(Equal(http.StatusOK))
+	})
+
 	It("releases after handler", func() {
 		// One slot, two SEQUENTIAL requests: the second succeeds because
 		// the first's release runs on handler return.
