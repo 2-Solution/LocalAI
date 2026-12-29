@@ -30,6 +30,13 @@ func AdmissionControl(limiter *admission.Limiter, events pii.EventStore) echo.Mi
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c echo.Context) error {
 			cfg, ok := c.Get(CONTEXT_LOCALS_KEY_MODEL_CONFIG).(*config.ModelConfig)
+			// A nil config means the request's model was never resolved to a
+			// config (unknown model name, or a load failure). There is nothing
+			// to gate on: the handler rejects the request with a 404/400.
+			// Gating it here would occupy a slot for a request that never runs
+			// inference and never releases — with a small max_concurrent that
+			// exhausts the model's slots and turns every later, valid request
+			// into a 429 (aipc#855, observed on the dev-vm).
 			if !ok || cfg == nil {
 				return next(c)
 			}

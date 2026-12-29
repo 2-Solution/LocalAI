@@ -40,9 +40,17 @@ func New() *Limiter {
 // MUST call the returned release when done (typically via defer);
 // missing a release leaks one slot for the lifetime of the
 // process.
+//
+// modelName <= "" is rejected with ok=false without touching the
+// slot map: a model name is what the slots are keyed by, and an
+// empty name would collect every unresolvable request into one
+// shared bucket (aipc#855).
 func (l *Limiter) Acquire(modelName string, maxConcurrent int) (release func(), ok bool) {
 	if maxConcurrent <= 0 {
 		return func() {}, true
+	}
+	if modelName == "" {
+		return nil, false
 	}
 	ch := l.slot(modelName, maxConcurrent)
 	select {
