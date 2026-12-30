@@ -134,6 +134,7 @@ Each frontend keeps these settings for its own disk, in its own `runtime_setting
 - **Context Size**: Context size for models that set no `context_size` of their own. A value in a model's configuration always wins, and so does any value you set here over the automatic size. Unset (the default), a model that can serve chats gets `32768` tokens, capped by what it was trained for and by the memory of the machine, and other models get at most `8192`. The chat needs at least `16384`: see [the context window a chat needs]({{% relref "/features/chats-and-agents/chats-long-conversations#the-context-window-a-chat-needs" %}}).
 - **Concurrent Model Operations** and **Concurrent Backend Operations**: How many model (or backend) installs, upgrades and deletes run at once (default: `2` each, minimum `1`). `1` runs them one after the other. Operations on the same model (or backend) never overlap, whatever the value, and the others wait as queued and can be cancelled. Models and backends have their own queues, so neither holds up the other. Add-on installs and add-on upgrades share the backend queue and its limit; the add-on owner still runs one add-on operation at a time, so a second one waits for the first. The limits are per frontend, and a change applies to operations that start after it. In distributed mode the backend limit also bounds how many nodes receive one operation at the same time. The flags are `--max-concurrent-model-operations` and `--max-concurrent-backend-operations`
 - **Artifact Download Concurrency**: Maximum number of artifact files downloaded at once. `1` downloads sequentially (default: `1`)
+- **Active Throughput Pacing** (`inference_pacing_*`): when the total generation rate of the machine collapses (too many concurrent requests time-share the GPU), the process-wide backend admission ceiling halves — repeatedly, down to **Inference Pacing Min Slots** — until the rate recovers, then steps back up. Default off. The bands are percentages of **Inference Pacing Calibration Tokens/s** (default `200`): the ceiling collapses when the rate stays below `inference_pacing_rate_threshold_pct` (default `40` = 80 tok/s) for the sustain window, and steps up above `inference_pacing_recover_pct` (default `60` = 120 tok/s). The current state is visible at `GET /api/pacing/status`. See [the middleware status surface]({{% relref "/administration/middleware#rest-surface" %}}).
 - **F16**: Default to 16-bit float (f16) memory and KV cache for models whose config does not set f16
 - **VRAM Budget**: Cap on VRAM used for model allocation (for example `80%` or `12GB`; empty means no cap). See [VRAM Management]({{%relref "/models/vram-management" %}})
 
@@ -311,6 +312,11 @@ The `runtime_settings.json` file follows this structure. The `galleries` and `ba
   "artifact_download_concurrency": 4,
   "max_concurrent_backend_operations": 2,
   "max_concurrent_model_operations": 2,
+  "inference_pacing_enabled": false,
+  "inference_pacing_calibration_tok_s": 200,
+  "inference_pacing_rate_threshold_pct": 40,
+  "inference_pacing_recover_pct": 60,
+  "inference_pacing_min_slots": 1,
   "f16": false,
   "debug": false,
   "cors": true,
