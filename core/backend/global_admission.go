@@ -27,6 +27,10 @@ var backendAdmission = struct {
 	sync.RWMutex
 	limit int
 	slots chan struct{}
+	// pacer is the active throughput pacer (aipc#855); nil keeps the static
+	// ceiling. Admission observes the measured rate every few seconds and
+	// moves the ceiling within [min, start].
+	pacer *ThroughputPacer
 }{}
 
 // ConfigureGlobalBackendAdmission sets the process-wide ceiling. It is called
@@ -38,7 +42,18 @@ func ConfigureGlobalBackendAdmission(limit int) {
 	backendAdmission.Lock()
 	backendAdmission.limit = limit
 	backendAdmission.slots = make(chan struct{}, limit)
+	backendAdmission.pacer = nil
 	backendAdmission.Unlock()
+}
+
+// GlobalBackendLimit is the configured (static) process-wide ceiling.
+func GlobalBackendLimit() int {
+	backendAdmission.RLock()
+	defer backendAdmission.RUnlock()
+	if backendAdmission.limit <= 0 {
+		return config.DefaultMaxConcurrentBackendRequests
+	}
+	return backendAdmission.limit
 }
 
 // AcquireGlobalBackendSlot admits one backend operation without queueing.

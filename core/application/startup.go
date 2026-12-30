@@ -356,6 +356,12 @@ func New(opts ...config.AppOption) (*Application, error) {
 	// edit takes effect on the next restart without conditional plumbing.
 	application.admissionLimiter = admission.New()
 
+	// Active throughput pacing (aipc#855): wire the pacer from the config
+	// the persisted settings already landed in, and start the loop that
+	// reads the measured rate and moves the admission ceiling.
+	application.wireThroughputPacer()
+	application.startThroughputPacerLoop()
+
 	// Initialize distributed mode services (NATS, object storage, node registry)
 	// revisionStore is built inside the distributed block below but used after
 	// the model configs are loaded, so it is declared out here.

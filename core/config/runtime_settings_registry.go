@@ -294,6 +294,30 @@ var runtimeSettingsFields = []fieldSpec{
 		func(o *ApplicationConfig, v int) {
 			o.SetMaxConcurrentModelOperations(v)
 		}),
+	// Active throughput pacing (aipc#855). The rows own the config members
+	// only; the live re-wiring of the process-wide admission happens in the
+	// application (core/backend/throughput_pacer.go via a settings hook), the
+	// same shape as the VRAM-budget row below.
+	field("inference_pacing_enabled",
+		func(s *RuntimeSettings) **bool { return &s.InferencePacingEnabled },
+		func(o *ApplicationConfig) bool { return o.InferencePacingEnabled },
+		func(o *ApplicationConfig, v bool) { o.InferencePacingEnabled = v }),
+	field("inference_pacing_calibration_tok_s",
+		func(s *RuntimeSettings) **float64 { return &s.InferencePacingCalibrationTokS },
+		func(o *ApplicationConfig) float64 { return o.InferencePacingCalibrationTokS },
+		func(o *ApplicationConfig, v float64) { o.InferencePacingCalibrationTokS = v }),
+	field("inference_pacing_rate_threshold_pct",
+		func(s *RuntimeSettings) **float64 { return &s.InferencePacingRateThresholdPct },
+		func(o *ApplicationConfig) float64 { return o.InferencePacingRateThresholdPct },
+		func(o *ApplicationConfig, v float64) { o.InferencePacingRateThresholdPct = v }),
+	field("inference_pacing_recover_pct",
+		func(s *RuntimeSettings) **float64 { return &s.InferencePacingRecoverPct },
+		func(o *ApplicationConfig) float64 { return o.InferencePacingRecoverPct },
+		func(o *ApplicationConfig, v float64) { o.InferencePacingRecoverPct = v }),
+	field("inference_pacing_min_slots",
+		func(s *RuntimeSettings) **int { return &s.InferencePacingMinSlots },
+		func(o *ApplicationConfig) int { return o.InferencePacingMinSlots },
+		func(o *ApplicationConfig, v int) { o.InferencePacingMinSlots = v }),
 	// VRAM budget: the cap string ("80%"/"12GB"/"" = uncapped). The live
 	// side effect (xsysinfo.SetDefaultVRAMBudget) is post-processing in the
 	// apply loop, not here - the row only owns the config member, matching

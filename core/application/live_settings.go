@@ -86,6 +86,12 @@ func (a *Application) ApplyLiveSettings(settings config.RuntimeSettings, base Li
 func (a *Application) applyLiveSettings(settings config.RuntimeSettings, base LiveSettingsBaseline, services bool) (bool, error) {
 	cfg := a.ApplicationConfig()
 	watchdogChanged := cfg.ApplyRuntimeSettings(&settings)
+	if paceRelevant(settings) {
+		// Active throughput pacing (aipc#855): re-wire the admission pacer
+		// with the new settings; no restart needed, the ceiling applies from
+		// the next observed rate reading.
+		a.wireThroughputPacer()
+	}
 	restartRequired := base.preferDevelopmentBackends != cfg.PreferDevelopmentBackends
 	if settings.ApiKeys != nil {
 		cfg.SetAPIKeys(config.APIKeysFromRuntime, *settings.ApiKeys)

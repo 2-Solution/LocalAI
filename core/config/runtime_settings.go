@@ -48,6 +48,15 @@ type RuntimeSettings struct {
 	MaxConcurrentBackendOperations *int `json:"max_concurrent_backend_operations,omitempty"`
 	MaxConcurrentModelOperations   *int `json:"max_concurrent_model_operations,omitempty"`
 
+	// Active throughput pacing (aipc#855): the process-wide backend ceiling
+	// follows the measured tokens/s instead of a static number. See
+	// core/backend/throughput_pacer.go.
+	InferencePacingEnabled          *bool    `json:"inference_pacing_enabled,omitempty"`
+	InferencePacingCalibrationTokS  *float64 `json:"inference_pacing_calibration_tok_s,omitempty"`
+	InferencePacingRateThresholdPct *float64 `json:"inference_pacing_rate_threshold_pct,omitempty"`
+	InferencePacingRecoverPct       *float64 `json:"inference_pacing_recover_pct,omitempty"`
+	InferencePacingMinSlots         *int     `json:"inference_pacing_min_slots,omitempty"`
+
 	VRAMBudget           *string `json:"vram_budget,omitempty"` // Cap VRAM for allocation ("80%" or "12GB"; "" = no cap)
 	F16                  *bool   `json:"f16,omitempty"`
 	Debug                *bool   `json:"debug,omitempty"`

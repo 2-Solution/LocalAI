@@ -201,10 +201,20 @@ type ApplicationConfig struct {
 	TrustedProxies               string // comma-separated IPs/CIDRs whose forwarding headers are believed
 	EnableTracing                bool
 	MaxConcurrentBackendRequests int
-	TracingMaxItems              int
-	TracingMaxBodyBytes          int // Per-body cap for captured request/response bodies; 0 disables the cap
-	EnableBackendLogging         bool
-	GeneratedContentDir          string
+
+	// Active throughput pacing (aipc#855). See
+	// core/backend/throughput_pacer.go; the values are the pacer defaults
+	// when the settings do not say otherwise.
+	InferencePacingEnabled          bool
+	InferencePacingCalibrationTokS  float64
+	InferencePacingRateThresholdPct float64
+	InferencePacingRecoverPct       float64
+	InferencePacingMinSlots         int
+
+	TracingMaxItems      int
+	TracingMaxBodyBytes  int // Per-body cap for captured request/response bodies; 0 disables the cap
+	EnableBackendLogging bool
+	GeneratedContentDir  string
 
 	UploadDir string
 	DataPath  string // Persistent data directory for collectiondb, agents, etc.
@@ -822,8 +832,17 @@ func NewApplicationConfig(o ...AppOption) *ApplicationConfig {
 		// 500ms default is supplied at the watchdog layer (DefaultWatchdogInterval)
 		// when the value is still 0.
 		MaxConcurrentBackendRequests: DefaultMaxConcurrentBackendRequests,
-		TracingMaxItems:              1024,
-		TracingMaxBodyBytes:          64 * 1024, // 64 KiB - caps each request/response body in the trace buffer
+
+		// Pacer defaults (aipc#855): disabled; the bands are the AIPC
+		// machine's healthy band (200-350 tok/s at two waves, collapse near
+		// 15). Enabled only through the settings.
+		InferencePacingEnabled:          false,
+		InferencePacingCalibrationTokS:  200,
+		InferencePacingRateThresholdPct: 40,
+		InferencePacingRecoverPct:       60,
+		InferencePacingMinSlots:         1,
+		TracingMaxItems:                 1024,
+		TracingMaxBodyBytes:             64 * 1024, // 64 KiB - caps each request/response body in the trace buffer
 		Collections: CollectionsConfig{
 			Enabled:         true,
 			VectorEngine:    "chromem",

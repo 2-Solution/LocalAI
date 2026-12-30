@@ -7,6 +7,7 @@ import (
 
 	"github.com/labstack/echo/v4"
 	"github.com/mudler/LocalAI/core/application"
+	corebackend "github.com/mudler/LocalAI/core/backend"
 	"github.com/mudler/LocalAI/core/config"
 	"github.com/mudler/LocalAI/core/http/auth"
 	"github.com/mudler/LocalAI/core/http/endpoints/localai"
@@ -48,6 +49,13 @@ func RegisterMiddlewareRoutes(e *echo.Echo, app *application.Application) {
 		// without authenticating, same as /api/pii/patterns.
 		return c.JSON(http.StatusOK, buildRouterStatus(app))
 	})
+
+	// Active throughput pacing status (aipc#855): the current admission
+	// ceiling, the measured rate and the pacer state. Read-only, admin-gated
+	// like the other status surfaces.
+	e.GET("/api/pacing/status", adminOnly(app, func(c echo.Context) error {
+		return c.JSON(http.StatusOK, buildPacingStatus())
+	}))
 
 	e.GET("/api/middleware/proxy-ca.crt", func(c echo.Context) error {
 		// The CA cert is the public half — safe to expose without
@@ -313,6 +321,28 @@ func buildAdmissionStatus(app *application.Application) map[string]any {
 		})
 	}
 	return map[string]any{"models": models}
+}
+
+// buildPacingStatus reports the active throughput pacer: the slots the
+// process-wide admission currently allows, the measured total generation
+// rate, and the state (off / healthy / collapsed / recovering).
+func buildPacingStatus() map[string]any {
+	st := corebackend.PaceStatus()
+	out := map[string]any{
+		"enabled":             st.Enabled,
+		"state":               string(st.State),
+		"slots":               st.Slots,
+		"min_slots":           st.MinSlots,
+		"start_slots":         st.StartSlots,
+		"calibration_tok_s":   st.CalibrationRate,
+		"collapse_rate_tok_s": st.CollapseRate,
+		"recovery_rate_tok_s": st.RecoveryRate,
+		"in_flight":           corebackend.GlobalBackendInFlight(),
+	}
+	if st.Rate != nil {
+		out["tokens_per_second"] = *st.Rate
+	}
+	return out
 }
 
 // buildPIIStatus builds the pii section of /api/middleware/status. It

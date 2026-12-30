@@ -418,6 +418,7 @@ the redact-API rows.
 | POST | `/api/pii/redact` | api key (`pii_filter`) | Redact a string per policy; returns `redacted_text` or `400 pii_blocked`. |
 | GET | `/api/pii/events` | admin | Recent middleware events - PII redactions, MITM connect/traffic, admission denials. Filterable by `correlation_id`, `user_id`, `pattern_id` (e.g. `ner:EMAIL`), `kind`, `origin`. |
 | GET | `/api/middleware/status` | admin | Aggregated dashboard data: per-model PII state + detectors + router status + MITM status + admission status. One round-trip for the UI. |
+| GET | `/api/pacing/status` | admin | Active throughput pacing state (aipc#855): current backend admission `slots`, measured `tokens_per_second`, `state` (off / healthy / collapsed / recovering), the bands (`collapse_rate_tok_s`, `recovery_rate_tok_s`) and `in_flight`. |
 
 ### MCP tools
 
